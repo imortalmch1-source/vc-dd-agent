@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VC 출자 검토 Multi-Agent 시스템</title>
+  <link rel="stylesheet" as="style" crossorigin
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app-layout">
+
+  <!-- 사이드바 -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🏦</div>
+      <div class="logo-text">
+        <div class="logo-title">DUNAMU</div>
+        <div class="logo-sub">VC DD Agent</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-tab="input">
+        <span class="nav-icon">📝</span>
+        <span>분석 입력</span>
+      </button>
+      <button class="nav-item" data-tab="analysis">
+        <span class="nav-icon">⚙️</span>
+        <span>Agent 분석</span>
+        <span id="nav-badge" class="nav-badge hidden">Live</span>
+      </button>
+      <button class="nav-item" data-tab="report">
+        <span class="nav-icon">📊</span>
+        <span>최종 보고서</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="restart-btn" onclick="restartServer()" title="서버 재시작 (npm run dev 환경)">
+        ↺ 서버 재시작
+      </button>
+      <div class="phase-overview" id="phaseOverview">
+        <div class="phase-step" id="step-1">
+          <div class="phase-dot"></div>
+          <div class="phase-step-info">
+            <div class="phase-step-name">Phase 1</div>
+            <div class="phase-step-desc">리서치 & 분석</div>
+          </div>
+        </div>
+        <div class="phase-connector"></div>
+        <div class="phase-step" id="step-2">
+          <div class="phase-dot"></div>
+          <div class="phase-step-info">
+            <div class="phase-step-name">Phase 2</div>
+            <div class="phase-step-desc">종합 & 평가</div>
+          </div>
+        </div>
+        <div class="phase-connector"></div>
+        <div class="phase-step" id="step-3">
+          <div class="phase-dot"></div>
+          <div class="phase-step-info">
+            <div class="phase-step-name">Phase 3</div>
+            <div class="phase-step-desc">검증 & Feedback</div>
+          </div>
+        </div>
+        <div class="phase-connector"></div>
+        <div class="phase-step" id="step-4">
+          <div class="phase-dot"></div>
+          <div class="phase-step-info">
+            <div class="phase-step-name">Phase 4</div>
+            <div class="phase-step-desc">최종 보고서</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 메인 컨텐츠 -->
+  <main class="main-content">
+
+    <!-- 전역 진행 배너 (분석 중 모든 탭에서 표시) -->
+    <div id="globalBanner" class="global-banner">
+      <div class="gb-left">
+        <div class="spinner gb-spinner hidden" id="gbSpinner"></div>
+        <span id="gbPhaseLabel" class="gb-label">대기 중</span>
+      </div>
+      <div class="gb-center">
+        <div class="gb-bar-wrap">
+          <div id="gbBarFill" class="gb-bar-fill" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="gb-right">
+        <span id="gbCount" class="gb-count">0 / 14</span>
+        <span id="gbCost" class="gb-cost">$0.00</span>
+        <button class="gb-stop-btn" onclick="stopAnalysis()">■ 중단</button>
+      </div>
+    </div>
+
+    <!-- ── 입력 탭 ── -->
+    <div id="tab-input" class="tab-panel active">
+      <div class="panel-header">
+        <h1 class="panel-title">GP 출자 검토 분석 설정</h1>
+        <p class="panel-desc">분석 대상 GP 정보와 참고자료를 입력하면 14개 Agent가 협력하여 전문 출자검토 보고서를 생성합니다.</p>
+      </div>
+
+      <form id="analysisForm" class="form-grid">
+
+        <!-- API Key -->
+        <div class="form-section full-width">
+          <div class="section-header">
+            <span class="section-icon">🔑</span>
+            <h2 class="section-title">Anthropic API Key</h2>
+          </div>
+          <div class="form-group">
+            <input type="password" id="apiKey" class="form-input"
+              placeholder="sk-ant-..." autocomplete="off" required>
+            <p class="form-hint">API Key는 서버로만 전송되며, 저장되지 않습니다.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label">모델 선택</label>
+            <select id="modelSelect" class="form-input">
+              <option value="claude-sonnet-4-6">claude-sonnet-4-6 (빠름 · 저비용)</option>
+              <option value="claude-opus-4-6">claude-opus-4-6 (고품질 · 고비용)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">웹 검색 보완</label>
+            <label class="toggle-label">
+              <input type="checkbox" id="webSearchToggle" checked>
+              <span class="toggle-text">Phase 1 Agent 웹 검색 활성화 <span class="form-hint-inline">(Agent당 최대 5회 · $0.01/회 추가)</span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- GP 정보 -->
+        <div class="form-section">
+          <div class="section-header">
+            <span class="section-icon">🏢</span>
+            <h2 class="section-title">1. 분석 대상 GP</h2>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GP(General Partner) 명 <span class="required">*</span></label>
+            <input type="text" id="gpName" class="form-input"
+              placeholder="예: ABC Venture Partners" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GP 설명</label>
+            <textarea id="gpDescription" class="form-textarea"
+              placeholder="GP의 배경, 전문 분야, 주요 성과, 펀드 개요 등을 자유롭게 기술하세요&#10;&#10;예: 2015년 설립, AUM 3,000억원, 딥테크/AI 전문 VC. Fund III ($200M) 현재 조성 중..."></textarea>
+          </div>
+        </div>
+
+        <!-- LP 투자 목적 -->
+        <div class="form-section">
+          <div class="section-header">
+            <span class="section-icon">🎯</span>
+            <h2 class="section-title">2. LP 투자 목적</h2>
+          </div>
+          <div class="form-group">
+            <label class="form-label">당사(LP)의 투자 목적 및 전략</label>
+            <textarea id="lpPurpose" class="form-textarea"
+              placeholder="투자목적 정합성 평가의 기준이 됩니다&#10;&#10;예: 핀테크, Physical AI 분야 Exposure 확대. 포트폴리오 기업과의 Open Innovation 및 기술 협업 기회 발굴. 글로벌 네트워크 확장..."></textarea>
+          </div>
+        </div>
+
+        <!-- 참고자료 -->
+        <div class="form-section full-width">
+          <div class="section-header">
+            <span class="section-icon">📎</span>
+            <h2 class="section-title">3. 참고자료 첨부</h2>
+          </div>
+          <div class="file-upload-area" id="fileUploadArea">
+            <div class="upload-icon">📂</div>
+            <div class="upload-text">파일을 드래그하거나 클릭하여 선택</div>
+            <div class="upload-hint">PDF, Excel, Word, 이미지, TXT — 파일당 20MB</div>
+            <div class="upload-btn-row">
+              <button type="button" class="upload-select-btn" id="fileSelectBtn">📄 파일 선택</button>
+              <button type="button" class="upload-select-btn" id="folderSelectBtn">📁 폴더 선택</button>
+            </div>
+            <input type="file" id="fileInput" multiple
+              accept=".pdf,.xlsx,.xls,.docx,.doc,.txt,.jpg,.jpeg,.png,.pptx,.ppt"
+              style="display:none">
+            <input type="file" id="folderInput" webkitdirectory style="display:none">
+          </div>
+          <div id="fileList" class="file-list"></div>
+
+          <div class="local-folder-section">
+            <div class="section-sub-header">
+              <span class="section-icon">💻</span>
+              <h3 class="section-subtitle">참조할 로컬 폴더 주소</h3>
+            </div>
+            <div id="localFolderList" class="local-folder-list">
+              <div class="local-folder-row">
+                <input type="text" class="form-input local-folder-input"
+                  placeholder="예: C:\Users\USER\Documents\GP자료">
+                <button type="button" class="local-folder-remove-btn" onclick="removeLocalFolder(this)" title="삭제">✕</button>
+              </div>
+            </div>
+            <button type="button" class="local-folder-add-btn" onclick="addLocalFolder()">+ 폴더 추가</button>
+            <p class="form-hint">서버가 해당 폴더의 파일을 직접 읽어 분석에 포함합니다. (PDF, Excel, 이미지, TXT 등 지원 · 파일당 20MB 이하)</p>
+          </div>
+        </div>
+
+        <!-- 분석 지시사항 -->
+        <div class="form-section full-width">
+          <div class="section-header">
+            <span class="section-icon">📋</span>
+            <h2 class="section-title">4. 분석 지시사항</h2>
+          </div>
+          <div class="form-group">
+            <label class="form-label">특별 지시사항</label>
+            <textarea id="instructions" class="form-textarea"
+              placeholder="분석 시 특별히 고려할 사항&#10;예: 운용사 대표의 전 직장 리스크에 대해 깊이 분석해주세요. 리드 투자 vs 팔로우온 투자 비율도 확인해주세요."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">중점 분석 영역</label>
+            <input type="text" id="focusAreas" class="form-input"
+              placeholder="예: 트랙레코드, Key Person 리스크, 수수료 구조, 글로벌 네트워크">
+          </div>
+        </div>
+
+        <!-- 버튼 -->
+        <div class="form-actions full-width">
+          <button type="submit" id="startBtn" class="btn btn-primary">
+            <span class="btn-icon">🚀</span>
+            분석 시작 (14개 Agent 협업)
+          </button>
+          <button type="button" id="resetBtn" class="btn btn-ghost">
+            초기화
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- ── Agent 분석 탭 ── -->
+    <div id="tab-analysis" class="tab-panel">
+      <div class="panel-header">
+        <h1 class="panel-title">Multi-Agent 실시간 분석</h1>
+        <div class="analysis-header-right">
+          <div id="analysisStatus" class="analysis-status">
+            <span id="statusText" class="status-text">대기 중</span>
+          </div>
+          <button id="rerunModeBtn" class="btn btn-ghost btn-sm hidden" onclick="toggleRerunMode()">
+            ↺ Agent 선택 재작업
+          </button>
+          <button id="runPhase4Btn" class="btn btn-ghost btn-sm hidden" onclick="runPhase4Only()">
+            ▶ Phase 4 실행
+          </button>
+        </div>
+      </div>
+
+      <!-- Phase 진행 바 -->
+      <div class="phase-bar" id="phaseBar">
+        <div class="phase-bar-item" id="pbar-1" data-phase="1">
+          <div class="pbar-circle"><span>1</span></div>
+          <div class="pbar-label">리서치 & 분석</div>
+        </div>
+        <div class="pbar-line"></div>
+        <div class="phase-bar-item" id="pbar-2" data-phase="2">
+          <div class="pbar-circle"><span>2</span></div>
+          <div class="pbar-label">종합 & 평가</div>
+        </div>
+        <div class="pbar-line"></div>
+        <div class="phase-bar-item" id="pbar-3" data-phase="3">
+          <div class="pbar-circle"><span>3</span></div>
+          <div class="pbar-label">검증 & Feedback</div>
+        </div>
+        <div class="pbar-line"></div>
+        <div class="phase-bar-item" id="pbar-4" data-phase="4">
+          <div class="pbar-circle"><span>4</span></div>
+          <div class="pbar-label">최종 보고서</div>
+        </div>
+      </div>
+
+      <!-- 전체 진행률 -->
+      <div id="progressSection" class="progress-section hidden">
+        <div class="progress-meta">
+          <span id="progressPhaseLabel" class="progress-phase-label"></span>
+          <span id="progressCount" class="progress-count">0 / 14 완료</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div id="progressBarFill" class="progress-bar-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Feedback Loop 알림 -->
+      <div id="feedbackAlert" class="feedback-alert hidden">
+        <span class="feedback-icon">🔄</span>
+        <span id="feedbackMsg"></span>
+      </div>
+
+      <!-- Agent 그리드 -->
+      <div id="agentGrid" class="agent-grid">
+        <!-- JS로 동적 생성 -->
+      </div>
+
+      <!-- Phase 전환 중 메시지 -->
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">⚙️</div>
+        <div class="empty-title">분석 대기 중</div>
+        <div class="empty-desc">입력 탭에서 GP 정보를 입력하고 분석을 시작하세요</div>
+      </div>
+    </div>
+
+    <!-- ── 최종 보고서 탭 ── -->
+    <div id="tab-report" class="tab-panel">
+      <div class="panel-header">
+        <h1 class="panel-title">최종 출자검토 보고서</h1>
+        <div class="report-actions">
+          <button id="pdfBtn" class="btn btn-ghost" onclick="downloadPDF()">
+            📥 PDF 저장
+          </button>
+          <button id="wordBtn" class="btn btn-ghost" onclick="downloadWord()">
+            📄 Word 저장
+          </button>
+          <button id="copyBtn" class="btn btn-ghost" onclick="copyReport()">
+            📋 복사
+          </button>
+        </div>
+      </div>
+
+      <!-- 비용 요약 -->
+      <div id="costSummary" class="cost-summary hidden">
+        <div class="cost-item">
+          <span class="cost-label">입력 토큰</span>
+          <span id="costInputTokens" class="cost-value">—</span>
+        </div>
+        <div class="cost-divider"></div>
+        <div class="cost-item">
+          <span class="cost-label">출력 토큰</span>
+          <span id="costOutputTokens" class="cost-value">—</span>
+        </div>
+        <div class="cost-divider"></div>
+        <div class="cost-item">
+          <span class="cost-label">총 비용 (claude-sonnet-4-6)</span>
+          <span id="costTotal" class="cost-value cost-highlight">—</span>
+        </div>
+        <div class="cost-divider"></div>
+        <div class="cost-item">
+          <span class="cost-label">소요 시간</span>
+          <span id="costElapsed" class="cost-value">—</span>
+        </div>
+      </div>
+
+      <div id="reportEmpty" class="empty-state">
+        <div class="empty-icon">📄</div>
+        <div class="empty-title">보고서 생성 대기</div>
+        <div class="empty-desc">Agent 분석이 완료되면 여기에 최종 보고서가 표시됩니다</div>
+      </div>
+
+      <div id="reportContent" class="report-content hidden"></div>
+
+      <!-- 과거 보고서 히스토리 -->
+      <div id="reportHistorySection" class="report-history-section">
+        <div class="history-section-header" onclick="toggleHistorySection()">
+          <span>📚 과거 보고서 히스토리</span>
+          <span id="historyCount" class="history-count"></span>
+          <span id="historyToggleIcon" class="history-toggle-icon">▶</span>
+        </div>
+        <div id="reportHistoryList" class="history-list hidden"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Agent 상세 모달 -->
+<div id="agentModal" class="modal-overlay hidden" onclick="closeModal(event)">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div>
+        <div id="modalAgentName" class="modal-title"></div>
+        <div id="modalAgentDesc" class="modal-subtitle"></div>
+      </div>
+      <button class="modal-close" onclick="document.getElementById('agentModal').classList.add('hidden')">✕</button>
+    </div>
+    <div id="modalContent" class="modal-body"></div>
+    <div id="modalFooter" class="modal-footer hidden">
+      <div class="modal-footer-label">재작업</div>
+      <div class="modal-footer-row">
+        <textarea id="modalEditInstruction" class="modal-edit-input"
+          placeholder="수정 지시사항 입력 (비워두면 전체 재생성)&#10;예: Executive Summary의 투자의견을 Conditional Go로 변경해주세요"></textarea>
+        <div class="modal-footer-btns">
+          <button class="btn btn-ghost btn-sm" onclick="rerunCurrentAgent(false)">↺ 전체 재생성</button>
+          <button class="btn btn-primary btn-sm" onclick="rerunCurrentAgent(true)">✏️ 부분 수정</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 선택 재작업 플로팅 바 -->
+<div id="rerunBar" class="rerun-bar hidden">
+  <span id="rerunBarCount" class="rerun-bar-count">0개 선택됨</span>
+  <button class="btn btn-ghost btn-sm" onclick="cancelRerunMode()">취소</button>
+  <button class="btn btn-primary btn-sm" onclick="runRerunMode()">선택 Agent 재작업 ▶</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+  // strikethrough(~~텍스트~~) 렌더링 비활성화 — del 토큰을 plain text로 출력
+  if (typeof marked !== 'undefined') {
+    marked.use({
+      renderer: {
+        del(token) {
+          // token이 객체면 text 속성, 문자열이면 그대로 반환
+          return typeof token === 'object' ? (token.text || '') : (token || '');
+        }
+      }
+    });
+  }
+</script>
+<script src="app.js"></script>
+
+<!-- 필수 워터마크 -->
+<div class="watermark">
+  <span class="watermark-company">DUNAMU 경영혁신실</span>
+  <span class="watermark-confidential">Confidential</span>
+</div>
+</body>
+</html>
